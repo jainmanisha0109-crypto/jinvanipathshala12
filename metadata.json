@@ -1,0 +1,6 @@
+{
+  "name": "Jin Vani Pathshala",
+  "description": "A Jain spiritual learning and devotion app with Daily Suvichar, Panchang, Jap Mala, Pathshala library, Bhakti & Bhajan, Reels, Daily Quiz, Jain Tambola, and Admin Dashboard.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

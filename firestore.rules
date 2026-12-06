@@ -1,0 +1,389 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL PRIMITIVE HELPERS ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isBootstrappedAdminEmail() {
+      return isSignedIn() &&
+             ('email' in request.auth.token) &&
+             ('email_verified' in request.auth.token) &&
+             request.auth.token.email == 'jain.manisha0109@gmail.com' &&
+             request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        isBootstrappedAdminEmail() ||
+        (exists(/databases/$(database)/documents/profiles/$(request.auth.uid)) &&
+         get(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.role == 'admin') ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // --- ENTITY VALIDATION BLUEPRINTS ---
+
+    function isValidProfile(data, userId) {
+      return data.keys().hasAll(['userId', 'email', 'displayName', 'role', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly(['userId', 'email', 'displayName', 'role', 'createdAt', 'updatedAt']) &&
+             data.userId is string && data.userId == userId && data.userId == request.auth.uid &&
+             data.email is string && data.email.size() <= 200 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+             data.role is string && data.role in ['admin', 'user'] &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['userId', 'displayName', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly(['userId', 'displayName', 'createdAt', 'updatedAt']) &&
+             data.userId is string && data.userId == userId && data.userId == request.auth.uid &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidUserProgress(data, userId) {
+      return data.keys().hasAll([
+               'userId', 'japCount', 'malasCompleted', 'selectedMantraId',
+               'soundEnabled', 'vibrateEnabled', 'quizStreak', 'lastQuizDate',
+               'lastQuizScore', 'completedLessonIds', 'tambolaWins',
+               'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'userId', 'japCount', 'malasCompleted', 'selectedMantraId',
+               'soundEnabled', 'vibrateEnabled', 'quizStreak', 'lastQuizDate',
+               'lastQuizScore', 'completedLessonIds', 'tambolaWins',
+               'createdAt', 'updatedAt'
+             ]) &&
+             data.userId is string && data.userId == userId && data.userId == request.auth.uid &&
+             data.japCount is int && data.japCount >= 0 && data.japCount <= 108 &&
+             data.malasCompleted is int && data.malasCompleted >= 0 && data.malasCompleted <= 1000000 &&
+             data.selectedMantraId is string && data.selectedMantraId.size() >= 1 && data.selectedMantraId.size() <= 64 &&
+             data.soundEnabled is bool &&
+             data.vibrateEnabled is bool &&
+             data.quizStreak is int && data.quizStreak >= 0 && data.quizStreak <= 100000 &&
+             data.lastQuizDate is string && data.lastQuizDate.size() <= 20 &&
+             data.lastQuizScore is int && data.lastQuizScore >= 0 && data.lastQuizScore <= 20 &&
+             data.completedLessonIds is list && data.completedLessonIds.size() <= 200 &&
+             (data.completedLessonIds.size() == 0 || data.completedLessonIds[0] is string) &&
+             data.tambolaWins is int && data.tambolaWins >= 0 && data.tambolaWins <= 100000 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidReelLike(data, userId, reelId) {
+      return data.keys().hasAll(['userId', 'reelId', 'liked', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly(['userId', 'reelId', 'liked', 'createdAt', 'updatedAt']) &&
+             data.userId is string && data.userId == userId && data.userId == request.auth.uid &&
+             data.reelId is string && data.reelId == reelId && data.reelId.size() >= 1 && data.reelId.size() <= 128 &&
+             data.liked is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidSuvichar(data) {
+      return data.keys().hasAll(['quoteHindi', 'quoteEnglish', 'author', 'published', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly(['quoteHindi', 'quoteEnglish', 'author', 'published', 'createdAt', 'updatedAt']) &&
+             data.quoteHindi is string && data.quoteHindi.size() >= 1 && data.quoteHindi.size() <= 500 &&
+             data.quoteEnglish is string && data.quoteEnglish.size() >= 1 && data.quoteEnglish.size() <= 500 &&
+             data.author is string && data.author.size() >= 1 && data.author.size() <= 120 &&
+             data.published is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidLesson(data) {
+      return data.keys().hasAll([
+               'title', 'titleHindi', 'category', 'summary', 'content',
+               'keyTakeaway', 'readMinutes', 'published', 'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'title', 'titleHindi', 'category', 'summary', 'content',
+               'keyTakeaway', 'readMinutes', 'published', 'createdAt', 'updatedAt'
+             ]) &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 150 &&
+             data.titleHindi is string && data.titleHindi.size() <= 150 &&
+             data.category is string && data.category in ['Tattva', 'Tirthankaras', 'Vrat', 'Granth', 'Stories', 'Glossary'] &&
+             data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 400 &&
+             data.content is string && data.content.size() >= 1 && data.content.size() <= 8000 &&
+             data.keyTakeaway is string && data.keyTakeaway.size() <= 500 &&
+             data.readMinutes is int && data.readMinutes >= 1 && data.readMinutes <= 120 &&
+             data.published is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidBhajan(data) {
+      return data.keys().hasAll([
+               'title', 'titleHindi', 'artist', 'durationSeconds',
+               'lyrics', 'audioUrl', 'published', 'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'title', 'titleHindi', 'artist', 'durationSeconds',
+               'lyrics', 'audioUrl', 'published', 'createdAt', 'updatedAt'
+             ]) &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 150 &&
+             data.titleHindi is string && data.titleHindi.size() <= 150 &&
+             data.artist is string && data.artist.size() >= 1 && data.artist.size() <= 120 &&
+             data.durationSeconds is int && data.durationSeconds >= 1 && data.durationSeconds <= 7200 &&
+             data.lyrics is string && data.lyrics.size() >= 1 && data.lyrics.size() <= 6000 &&
+             data.audioUrl is string && data.audioUrl.size() <= 1000 &&
+             data.published is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidReel(data) {
+      return data.keys().hasAll([
+               'title', 'quoteHindi', 'caption', 'author', 'category',
+               'themeIndex', 'videoUrl', 'baseLikes', 'published', 'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'title', 'quoteHindi', 'caption', 'author', 'category',
+               'themeIndex', 'videoUrl', 'baseLikes', 'published', 'createdAt', 'updatedAt'
+             ]) &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 150 &&
+             data.quoteHindi is string && data.quoteHindi.size() >= 1 && data.quoteHindi.size() <= 500 &&
+             data.caption is string && data.caption.size() >= 1 && data.caption.size() <= 600 &&
+             data.author is string && data.author.size() >= 1 && data.author.size() <= 120 &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 60 &&
+             data.themeIndex is int && data.themeIndex >= 0 && data.themeIndex <= 10 &&
+             data.videoUrl is string && data.videoUrl.size() <= 1000 &&
+             data.baseLikes is int && data.baseLikes >= 0 && data.baseLikes <= 10000000 &&
+             data.published is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidQuizQuestion(data) {
+      return data.keys().hasAll([
+               'question', 'questionHindi', 'options', 'correctIndex',
+               'explanation', 'category', 'published', 'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'question', 'questionHindi', 'options', 'correctIndex',
+               'explanation', 'category', 'published', 'createdAt', 'updatedAt'
+             ]) &&
+             data.question is string && data.question.size() >= 1 && data.question.size() <= 400 &&
+             data.questionHindi is string && data.questionHindi.size() <= 400 &&
+             data.options is list && data.options.size() >= 2 && data.options.size() <= 6 &&
+             data.options[0] is string &&
+             data.correctIndex is int && data.correctIndex >= 0 && data.correctIndex < data.options.size() &&
+             data.explanation is string && data.explanation.size() >= 1 && data.explanation.size() <= 600 &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 60 &&
+             data.published is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidTambolaTerm(data) {
+      return data.keys().hasAll(['term', 'termHindi', 'meaning', 'published', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly(['term', 'termHindi', 'meaning', 'published', 'createdAt', 'updatedAt']) &&
+             data.term is string && data.term.size() >= 1 && data.term.size() <= 80 &&
+             data.termHindi is string && data.termHindi.size() <= 80 &&
+             data.meaning is string && data.meaning.size() >= 1 && data.meaning.size() <= 300 &&
+             data.published is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    // --- ADMINS COLLECTION ---
+    match /admins/{adminUid} {
+      allow get: if isSignedIn() && isValidId(adminUid) && (request.auth.uid == adminUid || isAdmin());
+      allow list, create, update, delete: if false;
+    }
+
+    // --- PROFILES COLLECTION (RBAC ROLE STORAGE) ---
+    match /profiles/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidProfile(incoming(), userId) &&
+                       (incoming().role == 'user' || (incoming().role == 'admin' && isBootstrappedAdminEmail()));
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidProfile(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().role == existing().role &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(userId);
+    }
+
+    // --- USER PROFILE & PRIVATE SUBCOLLECTIONS ---
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming(), userId);
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /progress/{progressId} {
+        allow get: if isOwner(userId) && isValidId(progressId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(progressId) &&
+                         isValidUserProgress(incoming(), userId);
+        allow update: if isOwner(userId) &&
+                         isValidId(progressId) &&
+                         isValidUserProgress(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'japCount', 'malasCompleted', 'selectedMantraId',
+                           'soundEnabled', 'vibrateEnabled', 'quizStreak',
+                           'lastQuizDate', 'lastQuizScore', 'completedLessonIds',
+                           'tambolaWins', 'updatedAt'
+                         ]);
+        allow delete: if isOwner(userId) && isValidId(progressId);
+      }
+
+      match /reelLikes/{reelId} {
+        allow get: if isOwner(userId) && isValidId(reelId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(reelId) &&
+                         isValidReelLike(incoming(), userId, reelId);
+        allow update: if isOwner(userId) &&
+                         isValidId(reelId) &&
+                         isValidReelLike(incoming(), userId, reelId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().reelId == existing().reelId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['liked', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(reelId);
+      }
+    }
+
+    // --- PUBLISHED SPIRITUAL CONTENT COLLECTIONS (ADMIN-MANAGED) ---
+
+    match /suvichars/{suvicharId} {
+      allow get: if isSignedIn() && isValidId(suvicharId) && (existing().published == true || isAdmin());
+      allow list: if isSignedIn() && existing().published == true;
+      allow create: if isSignedIn() && isValidId(suvicharId) && isValidSuvichar(incoming()) && isAdmin();
+      allow update: if isSignedIn() &&
+                       isValidId(suvicharId) &&
+                       isValidSuvichar(incoming()) &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['quoteHindi', 'quoteEnglish', 'author', 'published', 'updatedAt']) &&
+                       isAdmin();
+      allow delete: if isSignedIn() && isValidId(suvicharId) && isAdmin();
+    }
+
+    match /lessons/{lessonId} {
+      allow get: if isSignedIn() && isValidId(lessonId) && (existing().published == true || isAdmin());
+      allow list: if isSignedIn() && existing().published == true;
+      allow create: if isSignedIn() && isValidId(lessonId) && isValidLesson(incoming()) && isAdmin();
+      allow update: if isSignedIn() &&
+                       isValidId(lessonId) &&
+                       isValidLesson(incoming()) &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'title', 'titleHindi', 'category', 'summary', 'content',
+                         'keyTakeaway', 'readMinutes', 'published', 'updatedAt'
+                       ]) &&
+                       isAdmin();
+      allow delete: if isSignedIn() && isValidId(lessonId) && isAdmin();
+    }
+
+    match /bhajans/{bhajanId} {
+      allow get: if isSignedIn() && isValidId(bhajanId) && (existing().published == true || isAdmin());
+      allow list: if isSignedIn() && existing().published == true;
+      allow create: if isSignedIn() && isValidId(bhajanId) && isValidBhajan(incoming()) && isAdmin();
+      allow update: if isSignedIn() &&
+                       isValidId(bhajanId) &&
+                       isValidBhajan(incoming()) &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'title', 'titleHindi', 'artist', 'durationSeconds',
+                         'lyrics', 'audioUrl', 'published', 'updatedAt'
+                       ]) &&
+                       isAdmin();
+      allow delete: if isSignedIn() && isValidId(bhajanId) && isAdmin();
+    }
+
+    match /reels/{reelId} {
+      allow get: if isSignedIn() && isValidId(reelId) && (existing().published == true || isAdmin());
+      allow list: if isSignedIn() && existing().published == true;
+      allow create: if isSignedIn() && isValidId(reelId) && isValidReel(incoming()) && isAdmin();
+      allow update: if isSignedIn() &&
+                       isValidId(reelId) &&
+                       isValidReel(incoming()) &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'title', 'quoteHindi', 'caption', 'author', 'category',
+                         'themeIndex', 'videoUrl', 'baseLikes', 'published', 'updatedAt'
+                       ]) &&
+                       isAdmin();
+      allow delete: if isSignedIn() && isValidId(reelId) && isAdmin();
+    }
+
+    match /quizQuestions/{questionId} {
+      allow get: if isSignedIn() && isValidId(questionId) && (existing().published == true || isAdmin());
+      allow list: if isSignedIn() && existing().published == true;
+      allow create: if isSignedIn() && isValidId(questionId) && isValidQuizQuestion(incoming()) && isAdmin();
+      allow update: if isSignedIn() &&
+                       isValidId(questionId) &&
+                       isValidQuizQuestion(incoming()) &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'question', 'questionHindi', 'options', 'correctIndex',
+                         'explanation', 'category', 'published', 'updatedAt'
+                       ]) &&
+                       isAdmin();
+      allow delete: if isSignedIn() && isValidId(questionId) && isAdmin();
+    }
+
+    match /tambolaTerms/{termId} {
+      allow get: if isSignedIn() && isValidId(termId) && (existing().published == true || isAdmin());
+      allow list: if isSignedIn() && existing().published == true;
+      allow create: if isSignedIn() && isValidId(termId) && isValidTambolaTerm(incoming()) && isAdmin();
+      allow update: if isSignedIn() &&
+                       isValidId(termId) &&
+                       isValidTambolaTerm(incoming()) &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'term', 'termHindi', 'meaning', 'published', 'updatedAt'
+                       ]) &&
+                       isAdmin();
+      allow delete: if isSignedIn() && isValidId(termId) && isAdmin();
+    }
+  }
+}

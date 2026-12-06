@@ -1,0 +1,232 @@
+{
+  "entities": {
+    "Profile": {
+      "title": "Profile",
+      "description": "User profile document storing assigned role ('admin' or 'user') and identity metadata.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the user." },
+        "email": { "type": "string", "description": "User Google account email address." },
+        "displayName": { "type": "string", "description": "Display name shown in the app." },
+        "role": { "type": "string", "enum": ["admin", "user"], "description": "Assigned role: 'admin' for bootstrapped admin email, 'user' for all others." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "email", "displayName", "role", "createdAt", "updatedAt"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user display profile scoped by UID.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "displayName": { "type": "string", "description": "Display name shown in settings." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "displayName", "createdAt", "updatedAt"]
+    },
+    "UserProgress": {
+      "title": "UserProgress",
+      "description": "Per-user spiritual practice progress including Jap Mala counts, quiz streak, completed lessons, and Tambola wins.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "japCount": { "type": "integer", "description": "Current bead count (0 to 108)." },
+        "malasCompleted": { "type": "integer", "description": "Total completed malas of 108 beads." },
+        "selectedMantraId": { "type": "string", "description": "Identifier of the currently selected mantra." },
+        "soundEnabled": { "type": "boolean", "description": "Whether Jap Mala tap tick sound is enabled." },
+        "vibrateEnabled": { "type": "boolean", "description": "Whether Jap Mala haptic vibration is enabled." },
+        "quizStreak": { "type": "integer", "description": "Consecutive daily quiz completion streak." },
+        "lastQuizDate": { "type": "string", "description": "ISO local date (YYYY-MM-DD) of last completed daily quiz." },
+        "lastQuizScore": { "type": "integer", "description": "Score on last completed daily quiz." },
+        "completedLessonIds": { "type": "array", "description": "List of Pathshala lesson IDs marked as read." },
+        "tambolaWins": { "type": "integer", "description": "Total Jain Tambola winning patterns achieved." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()." }
+      },
+      "required": [
+        "userId",
+        "japCount",
+        "malasCompleted",
+        "selectedMantraId",
+        "soundEnabled",
+        "vibrateEnabled",
+        "quizStreak",
+        "lastQuizDate",
+        "lastQuizScore",
+        "completedLessonIds",
+        "tambolaWins",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ReelLike": {
+      "title": "ReelLike",
+      "description": "Tracks whether a user liked a spiritual reel.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "reelId": { "type": "string", "description": "Liked reel document identifier." },
+        "liked": { "type": "boolean", "description": "True if liked." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "reelId", "liked", "createdAt", "updatedAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Server-managed admin membership marker document.",
+      "type": "object",
+      "properties": {
+        "role": { "type": "string", "enum": ["admin"], "description": "Admin role marker." }
+      },
+      "required": ["role"]
+    },
+    "Suvichar": {
+      "title": "Suvichar",
+      "description": "Daily Jain spiritual quote in Hindi and English.",
+      "type": "object",
+      "properties": {
+        "quoteHindi": { "type": "string", "description": "Quote in Hindi/Sanskrit Devanagari." },
+        "quoteEnglish": { "type": "string", "description": "English translation of the quote." },
+        "author": { "type": "string", "description": "Attributed Tirthankara, Acharya, or scripture." },
+        "published": { "type": "boolean", "description": "Whether the quote is published to signed-in users." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()." }
+      },
+      "required": ["quoteHindi", "quoteEnglish", "author", "published", "createdAt", "updatedAt"]
+    },
+    "PathshalaLesson": {
+      "title": "PathshalaLesson",
+      "description": "Jain philosophy lesson in the Pathshala library.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "description": "English lesson title." },
+        "titleHindi": { "type": "string", "description": "Hindi/Sanskrit lesson title." },
+        "category": { "type": "string", "enum": ["Tattva", "Tirthankaras", "Vrat", "Granth", "Stories", "Glossary"], "description": "Lesson category." },
+        "summary": { "type": "string", "description": "Brief summary for library cards." },
+        "content": { "type": "string", "description": "Full lesson text." },
+        "keyTakeaway": { "type": "string", "description": "Highlighted reflection takeaway." },
+        "readMinutes": { "type": "integer", "description": "Estimated reading time in minutes." },
+        "published": { "type": "boolean", "description": "Whether the lesson is published." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()." }
+      },
+      "required": ["title", "titleHindi", "category", "summary", "content", "keyTakeaway", "readMinutes", "published", "createdAt", "updatedAt"]
+    },
+    "BhajanTrack": {
+      "title": "BhajanTrack",
+      "description": "Sacred Jain devotional bhajan or stotra recitation track.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "description": "Track title in English." },
+        "titleHindi": { "type": "string", "description": "Track title in Devanagari." },
+        "artist": { "type": "string", "description": "Reciter, author, or tradition." },
+        "durationSeconds": { "type": "integer", "description": "Duration in seconds." },
+        "lyrics": { "type": "string", "description": "Devotional stotra/bhajan verses." },
+        "audioUrl": { "type": "string", "description": "Optional remote audio URL or local content URI." },
+        "published": { "type": "boolean", "description": "Whether the track is published." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()." }
+      },
+      "required": ["title", "titleHindi", "artist", "durationSeconds", "lyrics", "audioUrl", "published", "createdAt", "updatedAt"]
+    },
+    "SpiritualReel": {
+      "title": "SpiritualReel",
+      "description": "Short vertical spiritual inspiration reel card.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "description": "Short reel title." },
+        "quoteHindi": { "type": "string", "description": "Featured Hindi/Sanskrit verse." },
+        "caption": { "type": "string", "description": "Spiritual reflection caption." },
+        "author": { "type": "string", "description": "Speaker or scripture attribution." },
+        "category": { "type": "string", "description": "Topic tag." },
+        "themeIndex": { "type": "integer", "description": "Visual gradient palette index." },
+        "videoUrl": { "type": "string", "description": "Optional video stream URL." },
+        "baseLikes": { "type": "integer", "description": "Baseline like counter." },
+        "published": { "type": "boolean", "description": "Whether the reel is published." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()." }
+      },
+      "required": ["title", "quoteHindi", "caption", "author", "category", "themeIndex", "videoUrl", "baseLikes", "published", "createdAt", "updatedAt"]
+    },
+    "QuizQuestion": {
+      "title": "QuizQuestion",
+      "description": "Multiple-choice Jain knowledge question for the Daily Quiz.",
+      "type": "object",
+      "properties": {
+        "question": { "type": "string", "description": "Question prompt in English." },
+        "questionHindi": { "type": "string", "description": "Question prompt in Hindi." },
+        "options": { "type": "array", "description": "List of 2 to 6 answer options." },
+        "correctIndex": { "type": "integer", "description": "Zero-based index of the correct option." },
+        "explanation": { "type": "string", "description": "Educational explanation shown after answering." },
+        "category": { "type": "string", "description": "Knowledge category." },
+        "published": { "type": "boolean", "description": "Whether the question is published." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()." }
+      },
+      "required": ["question", "questionHindi", "options", "correctIndex", "explanation", "category", "published", "createdAt", "updatedAt"]
+    },
+    "TambolaTerm": {
+      "title": "TambolaTerm",
+      "description": "Jain concept term and meaning used in Daily Jain Tambola.",
+      "type": "object",
+      "properties": {
+        "term": { "type": "string", "description": "Jain concept term in English." },
+        "termHindi": { "type": "string", "description": "Term in Devanagari script." },
+        "meaning": { "type": "string", "description": "Concise definition called aloud during Tambola." },
+        "published": { "type": "boolean", "description": "Whether the term is published." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()." }
+      },
+      "required": ["term", "termHindi", "meaning", "published", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/profiles/{userId}": {
+      "schema": { "$ref": "#/entities/Profile" },
+      "description": "User role profiles ('admin' or 'user') strictly scoped to owner UID."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user display profile scoped strictly to owner UID."
+    },
+    "/users/{userId}/progress/{progressId}": {
+      "schema": { "$ref": "#/entities/UserProgress" },
+      "description": "User spiritual practice progress (Jap Mala count, malas, quiz streak, read lessons, Tambola wins)."
+    },
+    "/users/{userId}/reelLikes/{reelId}": {
+      "schema": { "$ref": "#/entities/ReelLike" },
+      "description": "Per-user spiritual reel likes."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Admin authorization markers."
+    },
+    "/suvichars/{suvicharId}": {
+      "schema": { "$ref": "#/entities/Suvichar" },
+      "description": "Published daily Jain quotes managed by Admins."
+    },
+    "/lessons/{lessonId}": {
+      "schema": { "$ref": "#/entities/PathshalaLesson" },
+      "description": "Published Pathshala Jain philosophy lessons managed by Admins."
+    },
+    "/bhajans/{bhajanId}": {
+      "schema": { "$ref": "#/entities/BhajanTrack" },
+      "description": "Published devotional bhajans and stotras managed by Admins."
+    },
+    "/reels/{reelId}": {
+      "schema": { "$ref": "#/entities/SpiritualReel" },
+      "description": "Published spiritual reels managed by Admins."
+    },
+    "/quizQuestions/{questionId}": {
+      "schema": { "$ref": "#/entities/QuizQuestion" },
+      "description": "Published Daily Quiz question bank managed by Admins."
+    },
+    "/tambolaTerms/{termId}": {
+      "schema": { "$ref": "#/entities/TambolaTerm" },
+      "description": "Published Jain Tambola concept pool managed by Admins."
+    }
+  }
+}
